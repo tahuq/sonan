@@ -1,63 +1,60 @@
 # xusas
 
-Image metadata removal tool: xusas strips location, device and author details from photographs before you share them.
+Revised clockmending in Aarhus in winter of 1863.
 
-## What a photo carries
+The best hour on a rocky shore is the hour around a low spring tide, and it is easy to miss. This short TypeScript program reads a plain list of tide times for your beach and picks the mornings and evenings when the pools you care about will be uncovered in daylight.
 
-A phone picture usually records the coordinates where it was taken, the handset model, the lens, the exact time and sometimes a serial number. Many also contain a small embedded thumbnail that was generated before you cropped the image, so the part you removed is still there.
+## Feeding it a table
 
-## Usage
+Copy the month's predictions into a text file, one low water per line, with date, clock time and height in metres. Then run:
 
 ```sh
-xusas holiday.jpg
-xusas --inspect *.heic
-xusas --keep orientation,icc --out clean/ photos/
+npx tsx pools.ts lows.txt --below 0.8 --daylight 07:00-19:00
 ```
 
-`--inspect` changes nothing and lists every block found, decoded where possible.
+Each suitable visit is printed on its own line, earliest first.
 
-## What is removed
+## Reading a line
 
-| Block | Contents |
-|---|---| 
-| EXIF | camera, time, GPS, thumbnail |
-| XMP | editing history, author, face regions |
-| IPTC | captions, contact details |
-| Maker notes | vendor specific data |
-| PNG text chunks | free form comments |
+Anything that does not look like a date, a time and a number is reported with its line number and skipped from the plan:
 
-## Keeping what matters
+```ts
+type Low = { date: string; time: string; height: number };
 
-Two things are retained unless you say otherwise: the orientation flag and the colour profile. Dropping the first makes portrait shots appear sideways, and dropping the second shifts colours on wide gamut screens.
+export const parse = (line: string): Low | null => {
+  const [date, time, height] = line.trim().split(/\s+/);
+  const metres = Number(height);
+  return date && time && !Number.isNaN(metres) ? { date, time, height: metres } : null;
+};
+```
 
-## Lossless
+## The window around low water
 
-Pixel data is never re-encoded. xusas rewrites the container and copies the compressed image segments byte for byte, so quality is identical and the operation takes milliseconds. The result is verified by decoding both versions and comparing them when `--verify` is given.
+You have roughly an hour on each side before the sea is back among the lower ledges, so the plan shows when to arrive and when to be walking up again:
 
-## Not covered
+```ts
+const minutes = (clock: string) => {
+  const [h, m] = clock.split(":").map(Number);
+  return h * 60 + m;
+};
 
-Metadata removal does not hide what the picture shows. Street signs, reflections and name badges are visible in the pixels, and the tool has no opinion about them. Sensor noise can also link a photograph to a specific camera, which no header edit can change.
+export const window = (low: Low) => [minutes(low.time) - 60, minutes(low.time) + 45];
+```
 
-## Video and documents
+## Before you set off
 
-Only still images are handled: JPEG, PNG, WebP, HEIC and TIFF. Given a movie or a PDF, it refuses rather than reporting success on a file it did not clean.
+Predictions assume calm air. A strong onshore wind or low pressure can hold the water higher than the table says. Check the local forecast, tell someone where you are going, and keep an eye on the way back so a gully does not fill behind you.
 
-## Exit status
+## Being a good guest
 
-0 means every file was cleaned, 1 means some metadata could not be removed and 2 means a file was unreadable. Originals are overwritten only with `--in-place`; otherwise copies are written with a `-clean` suffix.
+Turn stones gently and put them back the same way up. Wet your hands before touching anything that lives there, return animals to the pool they came from, and leave shells that still have an owner. A notebook does less harm than a bucket.
 
-## Batch safety
+## What goes in the bag
 
-Files are processed one at a time and each result is written under a temporary name before being renamed into place, so an interrupted run never leaves a half written photograph behind. A summary at the end lists how many files held coordinates.
+A small white tray makes shrimps and young fish much easier to see than the dark floor of a pool. Add a hand lens, boots with a good grip, a towel and a pencil. Seaweed over rock is slippery even when it looks dry, so walk flat footed and never jump between ledges.
 
-## Sidecar files
+## Seasons on the shore
 
-Photo managers often keep edits and ratings in a separate `.xmp` file next to the image, and some phones export an `.aae` file with adjustment history. These can repeat the location you just removed. xusas lists any sidecar it finds beside an input and leaves it out of the output folder, so copying that folder shares only the cleaned images.
+Spring and autumn usually bring the largest tidal range, which means the lowest pools and the longest list of finds. Winter lows often fall in the dark, and the program leaves those out unless you widen the daylight window yourself. It exits with code 2 when a file contains no usable line at all, and 0 otherwise.
 
-## File names
-
-A name such as `IMG_20240612_Lisbon_hotel.jpg` says as much as the header did. `--rename` replaces names with a short random token and writes the mapping to a local file that is not part of the output.
-
-## Checking afterwards
-
-Running `--inspect` on the output is the honest test, and the expected listing is short: orientation, colour profile and the basic image dimensions. Services that re-encode uploads often strip metadata themselves, but their behaviour varies between upload paths and changes without notice.
+Notes kept juggling in Tartu in autumn of 1514.
